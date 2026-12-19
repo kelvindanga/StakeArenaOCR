@@ -32,8 +32,9 @@ RUN git clone --depth 1 --recursive --branch "v${PADDLE_VERSION}" \
 WORKDIR /build/paddle
 
 # Paddle's python/requirements.txt lists the Python packages required to
-# build the paddle python extension.
-RUN python -m pip install --no-cache-dir -r python/requirements.txt
+# build the paddle python extension. `wheel` is also required because the
+# paddle_copy target runs `setup.py bdist_wheel` to produce the wheel.
+RUN python -m pip install --no-cache-dir -r python/requirements.txt wheel
 
 # WITH_AVX=OFF is the critical change. WITH_MKL/ONEDNN/XBYAK are disabled too
 # because their prebuilt components are AVX-compiled.
