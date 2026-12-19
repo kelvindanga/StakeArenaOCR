@@ -25,6 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         git \
         gfortran \
         libblas-dev \
+        libcblas-dev \
         libjpeg-dev \
         liblapack-dev \
         libopenblas-dev \
