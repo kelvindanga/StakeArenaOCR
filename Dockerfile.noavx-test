@@ -11,54 +11,23 @@
 # wheel).
 
 # ---------- Stage 1: build a no-AVX PaddlePaddle wheel ----------
-FROM python:3.12-slim-bookworm AS paddle-noavx-builder
+# Use Paddle's official CPU development image. It already contains the build
+# tools, Python 3.12, patchelf, and other prerequisites.
+FROM paddlepaddle/paddle:latest-dev AS paddle-noavx-builder
 
 ARG PADDLE_VERSION=3.3.1
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        automake \
-        build-essential \
-        bzip2 \
-        ca-certificates \
-        cmake \
-        git \
-        libjpeg-dev \
-        liblapacke-dev \
-        libopenblas-dev \
-        libssl-dev \
-        libtool \
-        ninja-build \
-        patchelf \
-        pkg-config \
-        unzip \
-        wget \
-        xz-utils \
-        zlib1g-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN python -m pip install --no-cache-dir \
-        "numpy==2.2.6" \
-        "setuptools<81" \
-        wheel \
-        httpx \
-        "protobuf>=3.20.2" \
-        Pillow \
-        opt_einsum==3.3.0 \
-        networkx \
-        typing_extensions \
-        "safetensors>=0.6.0"
-
-# Clone the exact version used by requirements.txt. Include the pinned
-# submodules so CMake does not have to fetch them during configure.
 WORKDIR /build
 RUN git clone --depth 1 --recursive --branch "v${PADDLE_VERSION}" \
         https://github.com/PaddlePaddle/Paddle.git paddle
 WORKDIR /build/paddle
 
+# Install Paddle's Python build requirements from the cloned source.
+RUN python3.12 -m pip install --no-cache-dir -r python/requirements.txt
+
 # WITH_AVX=OFF is the critical change. WITH_MKL/ONEDNN/XBYAK are disabled too
-# because their prebuilt components are AVX-compiled. The build uses the
-# system OpenBLAS installed via libopenblas-dev/liblapacke-dev.
+# because their prebuilt components are AVX-compiled.
 RUN cmake -S . -B build \
         -DCMAKE_BUILD_TYPE=Release \
         -DWITH_GPU=OFF \
@@ -69,14 +38,13 @@ RUN cmake -S . -B build \
         -DWITH_XBYAK=OFF \
         -DWITH_TESTING=OFF \
         -DWITH_INFERENCE_API_TEST=OFF \
-        -DWITH_UNITY_BUILD=ON \
+        -DWITH_UNITY_BUILD=OFF \
         -DBUILD_WHL_PACKAGE=ON \
         -DPY_VERSION=3.12 \
-        -G Ninja \
     && cmake --build build --target paddle_copy -j 2 \
-    && python -m pip install --no-cache-dir --force-reinstall --no-deps \
+    && python3.12 -m pip install --no-cache-dir --force-reinstall --no-deps \
         build/python/dist/*.whl \
-    && python -c "import paddle; print('paddle wheel:', paddle.__version__)"
+    && python3.12 -c "import paddle; print('paddle wheel:', paddle.__version__)"
 
 # ---------- Stage 2: test application image ----------
 FROM python:3.12-slim-bookworm AS runtime
@@ -97,6 +65,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         binutils \
         curl \
         libgomp1 \
+        libgfortran5 \
+        liblapacke0 \
         libopenblas0 \
         libgl1 \
         libglib2.0-0 \

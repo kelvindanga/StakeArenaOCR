@@ -20,6 +20,9 @@ The no-AVX image builds the same pinned PaddlePaddle version (`3.3.1`) from sour
 - `WITH_ONEDNN=OFF`
 - `WITH_XBYAK=OFF`
 - `WITH_SYSTEM_BLAS=OFF` (system OpenBLAS is installed via `libopenblas-dev` and `liblapacke-dev`)
+- `WITH_UNITY_BUILD=OFF`
+
+The source build uses Paddle’s official CPU development image as its builder stage, which already provides the required build tools and Python 3.12.
 
 All application versions, endpoints, schemas, OCR logic, model config, and environment variables stay identical to production. Only the source of the `paddlepaddle` wheel differs.
 
