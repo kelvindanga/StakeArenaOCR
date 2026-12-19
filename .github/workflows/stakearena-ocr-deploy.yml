@@ -70,7 +70,60 @@ jobs:
 
             echo "Starting StakeArena OCR deployment..."
 
+            mkdir -p /opt/stakearena-ocr
             cd /opt/stakearena-ocr
+
+            # Bootstrap production compose file on first deploy (do not overwrite).
+            if [ ! -f docker-compose.yml ]; then
+              cat > docker-compose.yml <<'COMPOSE'
+            name: stakearena-ocr
+
+            services:
+              ocr:
+                image: ghcr.io/kelvindanga/stakearenaocr:${IMAGE_TAG:-latest}
+                restart: unless-stopped
+                ports:
+                  - "${HOST_PORT:-8090}:8000"
+                environment:
+                  APP_ENV: ${APP_ENV:-production}
+                  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+                  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
+                  OCR_LANG: ${OCR_LANG:-en}
+                  OCR_DEVICE: ${OCR_DEVICE:-cpu}
+                  OCR_ENABLE_MKLDNN: ${OCR_ENABLE_MKLDNN:-false}
+                  OCR_WARMUP_ON_STARTUP: ${OCR_WARMUP_ON_STARTUP:-true}
+                  OCR_MODEL_CACHE_DIR: /home/app/.paddlex
+                  PADDLE_PDX_CACHE_HOME: /home/app/.paddlex
+                  PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"
+                volumes:
+                  - paddleocr-models:/home/app/.paddlex
+                healthcheck:
+                  test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status == 200 else 1)"]
+                  interval: 30s
+                  timeout: 10s
+                  retries: 5
+                  start_period: 300s
+                stop_grace_period: 30s
+                security_opt:
+                  - no-new-privileges:true
+                logging:
+                  driver: json-file
+                  options:
+                    max-size: "10m"
+                    max-file: "3"
+
+            volumes:
+              paddleocr-models:
+                name: stakearena-ocr-models
+            COMPOSE
+            fi
+
+            # Bootstrap env file on first deploy (do not overwrite).
+            if [ ! -f .env ]; then
+              cat > .env <<'ENV'
+            HOST_PORT=8090
+            ENV
+            fi
 
             # Authenticate with GitHub Container Registry
             printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
@@ -101,3 +154,4 @@ jobs:
             docker logout ghcr.io
 
             echo "StakeArena OCR deployment completed."
+
