@@ -121,8 +121,14 @@ jobs:
             # Bootstrap env file on first deploy (do not overwrite).
             if [ ! -f .env ]; then
               cat > .env <<'ENV'
-            HOST_PORT=8090
+            HOST_PORT=18090
             ENV
+            fi
+
+            # Migrate the previous bootstrap default that conflicts on this server.
+            if grep -q '^HOST_PORT=8090$' .env; then
+              echo "Updating HOST_PORT from 8090 to 18090 (8090 is already in use on this server)..."
+              sed -i 's/^HOST_PORT=8090$/HOST_PORT=18090/' .env
             fi
 
             # Authenticate with GitHub Container Registry
