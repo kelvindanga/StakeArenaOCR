@@ -1,0 +1,15 @@
+# Lightweight dependencies for unit tests and HTTP-level integration tests on
+# a machine where the OCR runtime itself is not installed (e.g. Python 3.13 on
+# Windows, for which PaddlePaddle publishes no wheel). The Docker image always
+# installs requirements.txt and runs the real engine.
+fastapi==0.168.0
+uvicorn==0.56.0
+python-multipart==0.0.34
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+pillow==13.0.0
+numpy==2.2.6
+opencv-python-headless==4.10.0.84
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0

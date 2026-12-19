@@ -1,0 +1,2 @@
+# Optional dependency for downloading public datasets through Roboflow's official API.
+roboflow>=1.1.0

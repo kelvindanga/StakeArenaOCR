@@ -1,0 +1,60 @@
+name: stakearena-ocr
+
+services:
+  ocr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: stakearena-ocr:0.1.0
+    container_name: stakearena-ocr
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8090}:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
+      MAX_IMAGE_PIXELS: ${MAX_IMAGE_PIXELS:-40000000}
+      MIN_IMAGE_DIMENSION: ${MIN_IMAGE_DIMENSION:-16}
+      OCR_LANG: ${OCR_LANG:-en}
+      OCR_DEVICE: ${OCR_DEVICE:-cpu}
+      OCR_USE_DOC_ORIENTATION_CLASSIFY: ${OCR_USE_DOC_ORIENTATION_CLASSIFY:-false}
+      OCR_USE_DOC_UNWARPING: ${OCR_USE_DOC_UNWARPING:-false}
+      OCR_USE_TEXTLINE_ORIENTATION: ${OCR_USE_TEXTLINE_ORIENTATION:-false}
+      OCR_TEXT_DETECTION_MODEL_NAME: ${OCR_TEXT_DETECTION_MODEL_NAME:-}
+      OCR_TEXT_RECOGNITION_MODEL_NAME: ${OCR_TEXT_RECOGNITION_MODEL_NAME:-}
+      OCR_TEXT_REC_SCORE_THRESH: ${OCR_TEXT_REC_SCORE_THRESH:-0.0}
+      OCR_MIN_CONFIDENCE: ${OCR_MIN_CONFIDENCE:-0.0}
+      OCR_CPU_THREADS: ${OCR_CPU_THREADS:-0}
+      OCR_ENABLE_MKLDNN: ${OCR_ENABLE_MKLDNN:-false}
+      OCR_WARMUP_ON_STARTUP: ${OCR_WARMUP_ON_STARTUP:-true}
+      OCR_MODEL_CACHE_DIR: /home/app/.paddlex
+      PADDLE_PDX_CACHE_HOME: /home/app/.paddlex
+      PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"
+    volumes:
+      - paddleocr-models:/home/app/.paddlex
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import sys, urllib.request
+          sys.exit(0 if urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5).status == 200 else 1)
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  paddleocr-models:
+    name: stakearena-ocr-models

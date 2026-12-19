@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment / local config
+.env
+.env.*
+!.env.example
+
+# Runtime data
+data/
+models/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Downloaded public benchmark datasets (re-download with scripts/download_public_datasets.py)
+datasets/online/

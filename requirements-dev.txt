@@ -1,0 +1,6 @@
+# Extra dependencies for local development and tests.
+-r requirements.txt
+
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0

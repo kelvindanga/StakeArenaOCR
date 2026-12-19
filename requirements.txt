@@ -1,0 +1,26 @@
+# Runtime dependencies for the eFootball OCR microservice.
+# Versions are pinned so the image is reproducible and the PaddleOCR API
+# used by app/ocr_service.py is guaranteed to be the one that was tested.
+
+# OCR engine (CPU build, no CUDA / NVIDIA dependencies)
+paddlepaddle==3.3.1
+paddleocr==3.8.0
+
+# PaddleOCR's OCR pipeline validates that the `ocr-core` extra is installed by
+# looking up distribution metadata (not just by importing cv2). Declaring the
+# extra explicitly keeps that check satisfied even though paddleocr pulls it
+# transitively.
+paddlex[ocr-core]==3.8.0
+
+# Web layer
+fastapi==0.168.0
+uvicorn==0.56.0
+python-multipart==0.0.34
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+
+# Image handling. PaddleX pins opencv-contrib-python==4.10.0.84 and its OCR
+# pipeline checks for that exact distribution name, so the non-headless build
+# must stay installed (the Dockerfile provides libgl1/libglib2.0-0 at runtime).
+pillow==13.0.0
+numpy==2.2.6
