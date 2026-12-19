@@ -23,11 +23,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         cmake \
         git \
+        gfortran \
+        libblas-dev \
         libjpeg-dev \
+        liblapack-dev \
         libopenblas-dev \
         libssl-dev \
         libtool \
         ninja-build \
+        patchelf \
         pkg-config \
         unzip \
         wget \
@@ -38,18 +42,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN python -m pip install --no-cache-dir \
         "numpy==2.2.6" \
         "setuptools<81" \
-        wheel
+        wheel \
+        httpx \
+        "protobuf>=3.20.2" \
+        Pillow \
+        opt_einsum==3.3.0 \
+        networkx \
+        typing_extensions \
+        "safetensors>=0.6.0"
 
-# Clone the exact version used by requirements.txt. The build files need the
-# git metadata for version detection.
+# Clone the exact version used by requirements.txt. Include the pinned
+# submodules so CMake does not have to fetch them during configure.
 WORKDIR /build
-RUN git clone --depth 1 --branch "v${PADDLE_VERSION}" \
+RUN git clone --depth 1 --recursive --branch "v${PADDLE_VERSION}" \
         https://github.com/PaddlePaddle/Paddle.git paddle
 WORKDIR /build/paddle
 
 # WITH_AVX=OFF is the critical change. WITH_MKL/ONEDNN/XBYAK are disabled too
 # because their prebuilt components are AVX-compiled. WITH_SYSTEM_BLAS uses
-# Debian's OpenBLAS (no AVX requirement on the target CPU).
+# Debian's generic reference BLAS, not OpenBLAS/MKL.
 RUN cmake -S . -B build \
         -DCMAKE_BUILD_TYPE=Release \
         -DWITH_GPU=OFF \
@@ -64,7 +75,7 @@ RUN cmake -S . -B build \
         -DBUILD_WHL_PACKAGE=ON \
         -DPY_VERSION=3.12 \
         -G Ninja \
-    && cmake --build build --target paddle_copy -j "$(nproc)" \
+    && cmake --build build --target paddle_copy -j 2 \
     && python -m pip install --no-cache-dir --force-reinstall --no-deps \
         build/python/dist/*.whl \
     && python -c "import paddle; print('paddle wheel:', paddle.__version__)"
