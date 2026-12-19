@@ -19,6 +19,9 @@ jobs:
   build-and-deploy:
     name: Build, Publish and Deploy
     runs-on: ubuntu-latest
+    # PaddlePaddle is compiled from source with AVX disabled in this workflow.
+    # Allow enough time for the full build on GitHub-hosted runners.
+    timeout-minutes: 360
 
     steps:
       # 1. Checkout source code
@@ -37,12 +40,14 @@ jobs:
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      # 4. Build and publish Docker image
+      # 4. Build and publish Docker image.
+      # Use the no-AVX PaddlePaddle build. The default Dockerfile installs the
+      # official PyPI wheel, which SIGILLs (exit 132) on this VPS CPU.
       - name: Build and Push StakeArena OCR
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: ./Dockerfile
+          file: ./Dockerfile.noavx-test
           push: true
           tags: |
             ghcr.io/kelvindanga/stakearenaocr:latest

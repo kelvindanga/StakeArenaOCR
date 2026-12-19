@@ -1,0 +1,124 @@
+# syntax=docker/dockerfile:1
+#
+# CPU-compatibility image for hosts without AVX (for example QEMU Virtual CPU
+# version 2.5+). The GitHub Actions workflow now builds this Dockerfile instead
+# of Dockerfile so production no longer ships the crashing AVX wheel.
+#
+# The PyPI paddlepaddle wheel is compiled with AVX/MKL/oneDNN runtime checks
+# and exits with SIGILL (exit 132) on these hosts. This image builds
+# paddlepaddle==3.3.1 from source with AVX/MKL/oneDNN disabled, then installs the
+# same application requirements as production (except the PyPI paddlepaddle
+# wheel).
+
+# ---------- Stage 1: build a no-AVX PaddlePaddle wheel ----------
+FROM python:3.12-slim-bookworm AS paddle-noavx-builder
+
+ARG PADDLE_VERSION=3.3.1
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        automake \
+        build-essential \
+        bzip2 \
+        ca-certificates \
+        cmake \
+        git \
+        libjpeg-dev \
+        libopenblas-dev \
+        libssl-dev \
+        libtool \
+        ninja-build \
+        pkg-config \
+        unzip \
+        wget \
+        xz-utils \
+        zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m pip install --no-cache-dir \
+        "numpy==2.2.6" \
+        "setuptools<81" \
+        wheel
+
+# Clone the exact version used by requirements.txt. The build files need the
+# git metadata for version detection.
+WORKDIR /build
+RUN git clone --depth 1 --branch "v${PADDLE_VERSION}" \
+        https://github.com/PaddlePaddle/Paddle.git paddle
+WORKDIR /build/paddle
+
+# WITH_AVX=OFF is the critical change. WITH_MKL/ONEDNN/XBYAK are disabled too
+# because their prebuilt components are AVX-compiled. WITH_SYSTEM_BLAS uses
+# Debian's OpenBLAS (no AVX requirement on the target CPU).
+RUN cmake -S . -B build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DWITH_GPU=OFF \
+        -DWITH_AVX=OFF \
+        -DWITH_MKL=OFF \
+        -DWITH_ONEDNN=OFF \
+        -DWITH_SYSTEM_BLAS=ON \
+        -DWITH_XBYAK=OFF \
+        -DWITH_TESTING=OFF \
+        -DWITH_INFERENCE_API_TEST=OFF \
+        -DWITH_UNITY_BUILD=ON \
+        -DBUILD_WHL_PACKAGE=ON \
+        -DPY_VERSION=3.12 \
+        -G Ninja \
+    && cmake --build build --target paddle_copy -j "$(nproc)" \
+    && python -m pip install --no-cache-dir --force-reinstall --no-deps \
+        build/python/dist/*.whl \
+    && python -c "import paddle; print('paddle wheel:', paddle.__version__)"
+
+# ---------- Stage 2: test application image ----------
+FROM python:3.12-slim-bookworm AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PADDLE_NOAVX_TEST=1 \
+    HOME=/home/app \
+    APP_ENV=production \
+    APP_HOST=0.0.0.0 \
+    APP_PORT=8000 \
+    PADDLE_PDX_CACHE_HOME=/home/app/.paddlex \
+    PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        binutils \
+        curl \
+        libgomp1 \
+        libopenblas0 \
+        libgl1 \
+        libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# The wheel is installed directly into the system site-packages of the builder.
+# Copying only `paddle/` preserves the native extensions and avoids installing
+# the PyPI wheel from requirements.
+COPY --from=paddle-noavx-builder /usr/local/lib/python3.12/site-packages/paddle /usr/local/lib/python3.12/site-packages/paddle
+COPY --from=paddle-noavx-builder /usr/local/lib/python3.12/site-packages/paddlepaddle-*.dist-info /usr/local/lib/python3.12/site-packages/
+
+COPY requirements-noavx.txt ./requirements.txt
+RUN python -m pip install --no-cache-dir -r requirements.txt \
+    && python -c "import cv2, numpy, paddle, paddleocr; print('cv2', cv2.__version__, 'numpy', numpy.__version__, 'paddle', paddle.__version__, 'paddleocr', paddleocr.__version__)" \
+    && python -c "from paddleocr import PaddleOCR; print('paddleocr init OK')"
+
+RUN groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid app --create-home --home-dir /home/app --shell /usr/sbin/nologin app \
+    && mkdir -p /home/app/.paddlex /app \
+    && chown -R app:app /home/app /app
+
+COPY --chown=app:app app/ ./app/
+COPY --chown=app:app tests/ ./tests/
+
+USER app
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=300s --retries=5 \
+    CMD python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status == 200 else 1)"
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

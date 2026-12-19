@@ -1,0 +1,25 @@
+# Runtime dependencies for the eFootball OCR microservice.
+#
+# This file is identical to requirements.txt except paddlepaddle is omitted.
+# The no-AVX test image installs a locally built paddlepaddle==3.3.1 wheel
+# compiled with -DWITH_AVX=OFF -DWITH_MKL=OFF -DWITH_ONEDNN=OFF. Do not install
+# the PyPI paddlepaddle wheel in this image: it requires AVX/MKL and causes
+# SIGILL (exit 132) on QEMU Virtual CPU 2.5+ hosts.
+
+# OCR engine versions are unchanged; only the wheel source differs.
+paddleocr==3.8.0
+
+# PaddleOCR's OCR pipeline validates that the `ocr-core` extra is installed by
+# looking up distribution metadata (not just by importing cv2).
+paddlex[ocr-core]==3.8.0
+
+# Web layer (unchanged)
+fastapi==0.168.0
+uvicorn==0.56.0
+python-multipart==0.0.34
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+
+# Image handling (unchanged)
+pillow==13.0.0
+numpy==2.2.6
