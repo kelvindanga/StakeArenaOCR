@@ -34,7 +34,8 @@ WORKDIR /build/paddle
 # Paddle's python/requirements.txt lists the Python packages required to
 # build the paddle python extension. `wheel` is also required because the
 # paddle_copy target runs `setup.py bdist_wheel` to produce the wheel.
-RUN python -m pip install --no-cache-dir -r python/requirements.txt wheel
+# PyYAML is required by tools/gen_op_map.py (op_map_codegen target).
+RUN python -m pip install --no-cache-dir -r python/requirements.txt wheel PyYAML
 
 # WITH_AVX=OFF is the critical change. WITH_MKL/ONEDNN/XBYAK are disabled too
 # because their prebuilt components are AVX-compiled.
@@ -54,6 +55,7 @@ RUN cmake -S . -B build -G Ninja \
         -DWITH_INFERENCE_API_TEST=OFF \
         -DBUILD_WHL_PACKAGE=ON \
         -DPY_VERSION=3.12 \
+    && cmake --build build --target op_map_codegen -j 2 \
     && cmake --build build --target paddle_copy -j 2 \
     && python -m pip install --no-cache-dir --force-reinstall --no-deps \
         build/python/dist/*.whl \
