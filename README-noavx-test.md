@@ -19,10 +19,11 @@ The no-AVX image builds the same pinned PaddlePaddle version (`3.3.1`) from sour
 - `WITH_MKL=OFF`
 - `WITH_ONEDNN=OFF`
 - `WITH_XBYAK=OFF`
-- `WITH_SYSTEM_BLAS=OFF` (system OpenBLAS is installed via `libopenblas-dev` and `liblapacke-dev`)
 - `WITH_UNITY_BUILD=OFF`
 
-The source build uses Paddle’s official CPU development image as its builder stage, which already provides the required build tools and Python 3.12.
+`WITH_SYSTEM_BLAS` is left off on purpose: on Debian no system BLAS is found by Paddle's cmake/cblas.cmake, so Paddle's external project builds OpenBLAS as a **static** library (under `build/third_party/install/openblas`). A static OpenBLAS needs no runtime `.so`, so the runtime image does not need OpenBLAS/LAPACKE packages.
+
+The source build uses a `python:3.12-slim-bookworm` builder stage with `build-essential`, `cmake`, `git`, `gfortran`, `ninja-build`, and `patchelf`.
 
 All application versions, endpoints, schemas, OCR logic, model config, and environment variables stay identical to production. Only the source of the `paddlepaddle` wheel differs.
 
@@ -76,11 +77,12 @@ Confirm the wheel in the image has no AVX instruction requirement in `libpaddle.
 
 ```bash
 docker run --rm \
+  --entrypoint sh \
   ghcr.io/kelvindanga/stakearenaocr:cpu-noavx-test \
-  sh -c "objdump -d /usr/local/lib/python3.12/site-packages/paddle/base/libpaddle.so 2>/dev/null | grep -E '\b(vzeroupper|vaddps|vmulps|vfmadd)' | head"
+  -c "objdump -d \$(find /usr/local/lib/python3.12/site-packages/paddle -name 'libpaddle*.so*' | head -1) | grep -E '\b(vzeroupper|vaddps|vmulps|vfmadd)' | head"
 ```
 
-An empty result is expected for a no-AVX build. (If `objdump` is not installed, install `binutils` in the test image or check on the host.)
+An empty result is expected for a no-AVX build. (`binutils` is installed in the test image for this check.)
 
 ## 4. Verify the HTTP service and a real scoreboard image
 
