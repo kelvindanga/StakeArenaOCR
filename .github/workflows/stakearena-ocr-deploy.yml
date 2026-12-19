@@ -54,8 +54,8 @@ jobs:
 
         env:
           IMAGE_TAG: ${{ github.sha }}
-          GHCR_USERNAME: kelvindanga
-          GHCR_TOKEN: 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
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
         with:
           host: 37.59.191.152
