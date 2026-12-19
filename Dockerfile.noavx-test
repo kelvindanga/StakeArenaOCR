@@ -55,10 +55,14 @@ RUN cmake -S . -B build -G Ninja \
         -DWITH_INFERENCE_API_TEST=OFF \
         -DBUILD_WHL_PACKAGE=ON \
         -DPY_VERSION=3.12 \
+    && echo "=== op_map_codegen ===" \
     && cmake --build build --target op_map_codegen -j 2 \
+    && echo "=== paddle_copy (wheel build) ===" \
     && cmake --build build --target paddle_copy -j 2 \
+    && echo "=== wheel install ===" \
     && python -m pip install --no-cache-dir --force-reinstall --no-deps \
         build/python/dist/*.whl \
+    && echo "=== import paddle ===" \
     && python -c "import paddle; print('paddle wheel:', paddle.__version__)"
 
 # ---------- Stage 2: test application image ----------
