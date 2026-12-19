@@ -1,0 +1,103 @@
+name: StakeArena OCR - Build and Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: stakearena-ocr-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build, Publish and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout source code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Authenticate with GitHub Container Registry
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 3. Configure Docker Buildx
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # 4. Build and publish Docker image
+      - name: Build and Push StakeArena OCR
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ghcr.io/kelvindanga/stakearenaocr:latest
+            ghcr.io/kelvindanga/stakearenaocr:${{ github.sha }}
+
+      # 5. Deploy to Ubuntu using SSH password authentication
+      - name: Deploy to Production Server
+        uses: appleboy/ssh-action@v1.2.0
+
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          GHCR_USERNAME: kelvindanga
+          GHCR_TOKEN: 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
+
+        with:
+          host: 37.59.191.152
+          username: root
+          password: 00n4ceynRaD,......
+          port: 22
+
+          envs: IMAGE_TAG,GHCR_USERNAME,GHCR_TOKEN
+
+          script: |
+            set -eu
+
+            echo "Starting StakeArena OCR deployment..."
+
+            cd /opt/stakearena-ocr
+
+            # Authenticate with GitHub Container Registry
+            printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+              --username "$GHCR_USERNAME" \
+              --password-stdin
+
+            # Select the exact image built by this workflow
+            export IMAGE_TAG
+
+            # Validate Compose configuration
+            docker compose --env-file .env \
+              -p stakearena-ocr config --quiet
+
+            # Pull the new OCR image
+            docker compose --env-file .env \
+              -p stakearena-ocr pull ocr
+
+            # Replace OCR only; runs as its own independent stack
+            docker compose --env-file .env \
+              -p stakearena-ocr up -d \
+              --no-deps --force-recreate ocr
+
+            # Display deployment status
+            docker compose --env-file .env \
+              -p stakearena-ocr ps
+
+            # Remove registry authentication from this session
+            docker logout ghcr.io
+
+            echo "StakeArena OCR deployment completed."
