@@ -23,11 +23,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         cmake \
         git \
-        gfortran \
-        libblas-dev \
-        libcblas-dev \
         libjpeg-dev \
-        liblapack-dev \
+        liblapacke-dev \
         libopenblas-dev \
         libssl-dev \
         libtool \
@@ -60,15 +57,15 @@ RUN git clone --depth 1 --recursive --branch "v${PADDLE_VERSION}" \
 WORKDIR /build/paddle
 
 # WITH_AVX=OFF is the critical change. WITH_MKL/ONEDNN/XBYAK are disabled too
-# because their prebuilt components are AVX-compiled. WITH_SYSTEM_BLAS uses
-# Debian's generic reference BLAS, not OpenBLAS/MKL.
+# because their prebuilt components are AVX-compiled. The build uses the
+# system OpenBLAS installed via libopenblas-dev/liblapacke-dev.
 RUN cmake -S . -B build \
         -DCMAKE_BUILD_TYPE=Release \
         -DWITH_GPU=OFF \
         -DWITH_AVX=OFF \
         -DWITH_MKL=OFF \
         -DWITH_ONEDNN=OFF \
-        -DWITH_SYSTEM_BLAS=ON \
+        -DWITH_SYSTEM_BLAS=OFF \
         -DWITH_XBYAK=OFF \
         -DWITH_TESTING=OFF \
         -DWITH_INFERENCE_API_TEST=OFF \

@@ -19,7 +19,7 @@ The no-AVX image builds the same pinned PaddlePaddle version (`3.3.1`) from sour
 - `WITH_MKL=OFF`
 - `WITH_ONEDNN=OFF`
 - `WITH_XBYAK=OFF`
-- `WITH_SYSTEM_BLAS=ON`
+- `WITH_SYSTEM_BLAS=OFF` (system OpenBLAS is installed via `libopenblas-dev` and `liblapacke-dev`)
 
 All application versions, endpoints, schemas, OCR logic, model config, and environment variables stay identical to production. Only the source of the `paddlepaddle` wheel differs.
 
